@@ -6,15 +6,17 @@ StemDeck 是一款开源的音乐练习与音轨分离工具，可将歌曲拆�
 
 ## 获取与运行
 
-请从上游项目的 [Releases](https://github.com/stemdeckapp/stemdeck/releases) 获取适合你系统的预编译版本。也可参阅英文版 [README.en.md](README.en.md) 和 [`docs/`](docs/) 目录了解安装、配置及从源码构建方式。
+桌面端请参阅英文版 [README.en.md](README.en.md) 和 [`docs/`](docs/) 目录了解安装、配置及从源码构建方式。应用会根据浏览器或系统语言自动选择简体中文；也可以在应用设置中切换语言。
 
-启动后，应用会根据浏览器或系统语言自动选择简体中文；也可以在应用设置中切换语言。语言选择仅影响界面显示。
+## Android 伴侣客户端
 
-## Actions 云端构建与检查
+Android 客户端源码位于 [`android-companion` 分支](https://github.com/Yunconnect/Yunstemdeck/tree/android-companion/android)。它以原生 Android 外壳加载项目现有的移动网页，首次打开时填写正在运行的云联音乐服务端地址；手机与服务端应能够互相访问。音轨分离仍由服务端上的 Python/Demucs/FFmpeg 完成，APK 不包含离线分离引擎。
 
-所有会编译或生成构建产物的 GitHub Actions 工作流都仅支持手动触发；推送代码、创建标签或发布 Release 都不会自动启动云端编译。需要构建时，请进入仓库的 **Actions** 页面，选择对应的 Linux/macOS/Windows、桌面检查或 Docker 工作流，点击 **Run workflow** 并按提示填写参数。部分 Release 工作流要求先在 GitHub 创建与提交对应的草稿 Release。
+构建 APK：进入仓库 **Actions → Android APK Build → Run workflow**，源码分支保持 `android-companion`；完成后在该次运行页面下载 `YunLianMusic-Android-debug` Artifact。构建仅由手动触发，不会因推送自动启动，也不会发布 GitHub Release。此 debug APK 用于测试安装，不是 Play Store 发布包。
 
-常规代码检查与测试工作流（CI）仍会按其配置自动运行；它不发布构建产物。运行记录和日志可在 Actions 页面查看。
+## Actions 工作流
+
+仓库仅保留一个手动 Android APK 构建工作流。其他上游平台发布、自动检查和 Dependabot 工作流已移除；构建产物保留在 Actions Artifact 中 14 天。
 
 ## 上游项目
 
