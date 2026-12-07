@@ -88,5 +88,10 @@ Thumbs.db
 # Tool versions
 .python-version
 
+# Android Gradle build outputs
+**/.gradle/
+android/local.properties
+android/**/build/
+
 # Imported design references (kept local, not shipped)
 design/

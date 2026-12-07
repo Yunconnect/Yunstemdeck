@@ -1,8 +1,7 @@
 // StemDeck mobile — vanilla port of the Claude Design prototype
 // (design/mobile/StemDeck-Mobile.dc.html). No framework, no build step,
-// to match the rest of static/. Library + Mixer are wired to the real API
-// (GET /api/jobs, /api/jobs/{id}, the Web Audio engine, mixdown export).
-// Extract is still mock pending the SSE/upload wiring (next step).
+// to match the rest of static/. Library, Mixer and Extract connect to the real
+// server APIs for uploads, extraction jobs, playback, and mixdown export.
 import { compareOldestFirst, fetchJobs, jobToCard } from "../js/shared/jobs.js";
 import { createAudioEngine } from "../js/audioEngine.js";
 import { createChunkedAudioEngine } from "../js/chunkedAudioEngine.js";
@@ -107,6 +106,59 @@ let extractES = null; // EventSource for the active extraction
 let extractPoll = null; // REST poll fallback timer
 
 const app = document.getElementById("app");
+
+const MOBILE_COPY = {
+  "Vocals": "人声", "Drums": "鼓", "Bass": "贝斯", "Guitar": "吉他",
+  "Piano": "钢琴", "Other": "其他", "Lead Vocals": "主唱", "Backing Vocals": "和声",
+  "No track selected": "尚未选择曲目", "Pick one from your Library": "请从曲库中选择曲目",
+  "Pick a track from your Library to start mixing.": "从曲库选择曲目即可开始混音。",
+  "Loading stems…": "正在加载分轨…", "Loading your library…": "正在加载曲库…",
+  "No stems available.": "没有可用的分轨。", "Analysis not available for this track.": "此曲目暂无分析数据。",
+  "STEM PRESENCE": "分轨占比", "Export mix": "导出混音", "Export MP4 (with video)": "导出 MP4（含视频）",
+  "Key": "调性", "KEY": "调性", "Speed": "速度", "Preparing audio…": "正在准备音频…",
+  "Stems": "分轨", "Analysis": "分析", "Library": "曲库", "Mixer": "混音器",
+  "Extract": "分离", "NOW PLAYING": "正在播放", "No tracks yet. Head to ": "还没有曲目。前往",
+  " to split your first song.": "分离你的第一首歌曲。", "No favourites yet. Tap the heart on a track to add it here.": "还没有收藏。点击曲目旁的爱心即可收藏。",
+  "FAVORITES": "收藏", "RECENT": "最近添加", "Delete": "删除", "Remove from Favorites": "取消收藏",
+  "Add to Favorites": "添加到收藏", "Fix": "恢复", "Load": "载入", "Search your library": "搜索曲库",
+  "Extract stems": "分离音轨", "Paste a link or upload audio to split into stems.": "粘贴链接或上传音频以分离音轨。",
+  "Paste YouTube or audio URL": "粘贴 YouTube 或音频链接", "Upload audio file": "上传音频文件",
+  "STEMS TO EXTRACT": "要分离的音轨", "Combined": "合并人声", "Lead + Backing": "主唱 + 和声",
+  "IN PROGRESS": "处理中", "Failed": "失败", "Cancelled": "已取消",
+  "Stopped": "已停止", "Done": "已完成", "Queued": "排队中", "Track": "曲目",
+  "Compressed": "压缩", "Moderate": "中等", "High": "高", "Wide": "宽广",
+  "Very stable": "非常稳定", "Stable": "稳定", "Variable": "有变化", "Unstable": "不稳定",
+  "Full length": "全曲", "Integrated": "综合响度", "DURATION": "时长", "TEMPO": "速度",
+  "DYN RANGE": "动态范围", "STABILITY": "稳定度", "Transpose is not available on this connection": "当前连接不支持变调",
+  "Couldn't load this track.": "无法加载此曲目。", "This track has no playable stems yet.": "此曲目还没有可播放的分轨。",
+  "Couldn't load this track's audio.": "无法加载此曲目的音频。", "Couldn't reach the server.": "无法连接服务器。",
+  "Retry": "重试", "No tracks yet.": "还没有曲目。", "Pick at least one stem.": "请至少选择一条音轨。",
+  "Paste a URL or choose a file first.": "请先粘贴链接或选择文件。",
+  "Every stem is muted — nothing to export.": "所有音轨均已静音，无法导出。", "Stems ready!": "音轨已就绪！",
+  "Extraction failed.": "分离失败。", "Splitting lead/backing vocals…": "正在拆分主唱与和声…",
+  "Stems ready (lead/backing split didn't work this time).": "音轨已就绪（本次未能拆分主唱与和声）。",
+  "All": "全部", "Favorites": "收藏",
+};
+
+function translateMobileText(value) {
+  let result = String(value);
+  for (const [source, translated] of Object.entries(MOBILE_COPY).sort((a, b) => b[0].length - a[0].length)) {
+    result = result.replaceAll(source, translated);
+  }
+  result = result.replace(/^(\d+) stems$/, "$1 条分轨");
+  return result;
+}
+
+function translateMobileUi(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) node.nodeValue = translateMobileText(node.nodeValue);
+  root.querySelectorAll("[placeholder], [title], [aria-label]").forEach((element) => {
+    for (const attr of ["placeholder", "title", "aria-label"]) {
+      if (element.hasAttribute(attr)) element.setAttribute(attr, translateMobileText(element.getAttribute(attr)));
+    }
+  });
+}
 
 function fmt(sec) {
   if (!isFinite(sec) || sec < 0) sec = 0;
@@ -381,7 +433,7 @@ function toast(msg) {
     el.className = "m-toast";
     document.body.appendChild(el);
   }
-  el.textContent = msg;
+  el.textContent = translateMobileText(msg);
   el.classList.add("show");
   clearTimeout(_toastTimer);
   _toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
@@ -789,6 +841,7 @@ function render() {
   if (state.tab === "library") screen = libraryScreen();
   else if (state.tab === "extract") screen = extractScreen();
   app.innerHTML = screen + miniPlayer() + tabBar();
+  translateMobileUi(app);
   _lastPlayedBar = -1; // bars were just rebuilt; force a repaint on next tick
   wireFaders();
   wireSwipe();
